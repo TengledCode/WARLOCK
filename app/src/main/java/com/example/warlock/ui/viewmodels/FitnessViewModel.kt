@@ -106,8 +106,8 @@ class FitnessViewModel(
             .launchIn(viewModelScope)
     }
 
-    fun selectWorkout(workout: FitnessWorkoutEntity) {
-        _selectedWorkoutId.value = workout.id
+    fun selectWorkout(workout: FitnessWorkoutEntity?) {
+        _selectedWorkoutId.value = workout?.id
         _uiState.update { it.copy(selectedWorkout = workout, selectedExercise = null, logs = emptyList()) }
         _selectedExerciseId.value = null
     }

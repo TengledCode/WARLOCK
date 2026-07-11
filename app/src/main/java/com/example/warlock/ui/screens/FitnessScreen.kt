@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.example.warlock.theme.BubbleHeader
 import com.example.warlock.theme.GlassCard
 import com.example.warlock.theme.WarlockBackground
 import com.example.warlock.ui.viewmodels.FitnessViewModel
@@ -102,10 +103,10 @@ fun FitnessScreen(
                 }
                 
                 // BACK BUTTON
-                TextButton(onClick = { viewModel.startWorkout("") }) { // Re-init
+                TextButton(onClick = { viewModel.selectWorkout(null) }) {
                     Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Back to Workouts List")
+                    Text("Back to Workouts")
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -272,12 +273,7 @@ fun FitnessScreen(
 
             } else {
                 // WORKOUT LIST VIEW & DAILY STATS
-                Text(
-                    text = "Fitness",
-                    style = MaterialTheme.typography.displayLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
-                )
+                BubbleHeader(text = "Fitness")
 
                 Spacer(modifier = Modifier.height(16.dp))
 

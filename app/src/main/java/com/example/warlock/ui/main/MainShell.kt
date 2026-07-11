@@ -2,6 +2,8 @@ package com.example.warlock.ui.main
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -19,13 +21,17 @@ import com.example.warlock.*
 import com.example.warlock.theme.GlassCard
 import com.example.warlock.ui.screens.*
 import com.example.warlock.ui.viewmodels.*
+import kotlinx.coroutines.launch
 
 @Composable
 fun MainShell(
     app: WarlockApplication,
     modifier: Modifier = Modifier
 ) {
-    var currentTab by remember { mutableStateOf<NavKey>(Dashboard) }
+    val tabs = listOf(Dashboard, Shopping, Todo, Finance, Fitness)
+    val pagerState = rememberPagerState(initialPage = 0) { tabs.size }
+    val coroutineScope = rememberCoroutineScope()
+    val currentTab = tabs[pagerState.currentPage]
 
     // Instantiate ViewModels
     val dashboardViewModel: DashboardViewModel = viewModel {
@@ -49,7 +55,14 @@ fun MainShell(
         bottomBar = {
             CustomBottomBar(
                 currentTab = currentTab,
-                onTabSelected = { currentTab = it }
+                onTabSelected = { selectedTab ->
+                    val index = tabs.indexOf(selectedTab)
+                    if (index >= 0) {
+                        coroutineScope.launch {
+                            pagerState.animateScrollToPage(index)
+                        }
+                    }
+                }
             )
         }
     ) { innerPadding ->
@@ -58,12 +71,27 @@ fun MainShell(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            when (currentTab) {
-                Dashboard -> DashboardScreen(dashboardViewModel, onNavigateToTab = { currentTab = it })
-                Shopping -> ShoppingScreen(shoppingViewModel)
-                Todo -> TodoScreen(todoViewModel)
-                Finance -> FinanceScreen(financeViewModel)
-                Fitness -> FitnessScreen(fitnessViewModel)
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize()
+            ) { page ->
+                when (tabs[page]) {
+                    Dashboard -> DashboardScreen(
+                        viewModel = dashboardViewModel,
+                        onNavigateToTab = { selectedTab ->
+                            val index = tabs.indexOf(selectedTab)
+                            if (index >= 0) {
+                                coroutineScope.launch {
+                                    pagerState.animateScrollToPage(index)
+                                }
+                            }
+                        }
+                    )
+                    Shopping -> ShoppingScreen(shoppingViewModel)
+                    Todo -> TodoScreen(todoViewModel)
+                    Finance -> FinanceScreen(financeViewModel)
+                    Fitness -> FitnessScreen(fitnessViewModel)
+                }
             }
         }
     }
@@ -107,7 +135,7 @@ fun CustomBottomBar(
                 )
                 BottomNavItem(
                     icon = Icons.Default.TaskAlt,
-                    label = "Tasks",
+                    label = "To-do",
                     isSelected = currentTab == Todo,
                     onClick = { onTabSelected(Todo) }
                 )

@@ -5,7 +5,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
@@ -14,9 +19,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.warlock.theme.BubbleHeader
 import com.example.warlock.theme.GlassCard
 import com.example.warlock.theme.WarlockBackground
 import com.example.warlock.ui.viewmodels.TodoViewModel
@@ -154,12 +159,7 @@ fun TodoScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "To-Do Lists",
-                        style = MaterialTheme.typography.displayLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
+                    BubbleHeader(text = "To-do Lists")
                     IconButton(onClick = { showAddListDialog = true }) {
                         Icon(Icons.Default.Add, contentDescription = "Add List", tint = MaterialTheme.colorScheme.primary)
                     }
@@ -204,7 +204,7 @@ fun TodoScreen(
                     }
                 } else {
                     Text(
-                        text = "No todo lists created. Tap '+' above to get started.",
+                        text = "No to-do lists created. Tap '+' above to get started.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
                     )
@@ -267,50 +267,80 @@ fun TodoScreen(
                                 else -> Color(0xFF4CAF50)
                             }
 
-                            GlassCard(
+                            val isCompleted = task.isCompleted
+                            val scale = if (isCompleted) 0.97f else 1.0f
+                            val borderAlpha = if (isCompleted) 0.02f else 0.08f
+                            val cardBgColor = if (isCompleted) {
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.25f)
+                            } else {
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.75f)
+                            }
+                            val contentAlpha = if (isCompleted) 0.45f else 1.0f
+
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 4.dp)
-                                    .clickable { viewModel.selectTask(task) },
-                                cornerRadius = 12.dp
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Checkbox(
-                                            checked = task.isCompleted,
-                                            onCheckedChange = { viewModel.toggleTask(task) }
-                                        )
-                                        Column(modifier = Modifier.padding(start = 8.dp)) {
-                                            Text(
-                                                text = task.title,
-                                                style = MaterialTheme.typography.bodyLarge,
-                                                fontWeight = FontWeight.SemiBold
+                                    .scale(scale)
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(cardBgColor)
+                                    .border(
+                                        width = 1.dp,
+                                        brush = Brush.linearGradient(
+                                            colors = listOf(
+                                                Color.White.copy(alpha = borderAlpha),
+                                                Color.White.copy(alpha = borderAlpha * 0.5f)
                                             )
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Surface(
-                                                    color = priorityColor,
-                                                    modifier = Modifier
-                                                        .size(8.dp)
-                                                        .clip(RoundedCornerShape(4.dp))
-                                                ) {}
-                                                Spacer(modifier = Modifier.width(4.dp))
+                                        ),
+                                        shape = RoundedCornerShape(24.dp)
+                                    )
+                                    .clickable { viewModel.selectTask(task) }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Checkbox(
+                                                checked = task.isCompleted,
+                                                onCheckedChange = { viewModel.toggleTask(task) }
+                                            )
+                                            Column(modifier = Modifier.padding(start = 8.dp)) {
                                                 Text(
-                                                    text = "Priority: ${task.priority}",
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                                    text = task.title,
+                                                    style = MaterialTheme.typography.bodyLarge,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = LocalContentColor.current
                                                 )
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Surface(
+                                                        color = priorityColor.copy(alpha = contentAlpha),
+                                                        modifier = Modifier
+                                                            .size(8.dp)
+                                                            .clip(RoundedCornerShape(4.dp))
+                                                    ) {}
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text(
+                                                        text = "Priority: ${task.priority}",
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        color = LocalContentColor.current.copy(alpha = 0.6f)
+                                                    )
+                                                }
                                             }
                                         }
-                                    }
-                                    IconButton(onClick = { viewModel.deleteTask(task) }) {
-                                        Icon(Icons.Default.Delete, contentDescription = "Delete Task", tint = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f))
+                                        IconButton(onClick = { viewModel.deleteTask(task) }) {
+                                            Icon(
+                                                Icons.Default.Delete,
+                                                contentDescription = "Delete Task",
+                                                tint = MaterialTheme.colorScheme.tertiary.copy(alpha = if (isCompleted) 0.3f else 0.7f)
+                                            )
+                                        }
                                     }
                                 }
                             }

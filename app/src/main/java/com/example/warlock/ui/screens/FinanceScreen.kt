@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.warlock.theme.BubbleHeader
 import com.example.warlock.theme.GlassCard
 import com.example.warlock.theme.WarlockBackground
 import com.example.warlock.ui.viewmodels.FinanceViewModel
@@ -56,15 +57,12 @@ fun FinanceScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Finances",
-                    style = MaterialTheme.typography.displayLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
-                )
-                Row {
-                    IconButton(onClick = { showAddBudgetDialog = true }) {
-                        Text(text = "Budget+", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+                BubbleHeader(text = "Finances")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { showAddBudgetDialog = true }) {
+                        Icon(Icons.Default.Add, contentDescription = "Budget", tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(text = "Budget", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
                     }
                     IconButton(onClick = { showAddTxDialog = true }) {
                         Icon(Icons.Default.Add, contentDescription = "Add Transaction", tint = MaterialTheme.colorScheme.primary)
