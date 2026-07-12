@@ -14,6 +14,7 @@ interface ShoppingRepository {
     suspend fun insertItem(listId: Int, name: String, quantity: Double, unit: String, estimatedPrice: Double, category: String): Long
     suspend fun toggleItemCompleted(item: ShoppingItemEntity): Int
     suspend fun deleteItem(item: ShoppingItemEntity): Int
+    fun getAllItems(): Flow<List<ShoppingItemEntity>>
 }
 
 class ShoppingRepositoryImpl(private val dao: ShoppingDao) : ShoppingRepository {
@@ -57,6 +58,8 @@ class ShoppingRepositoryImpl(private val dao: ShoppingDao) : ShoppingRepository 
     }
 
     override suspend fun deleteItem(item: ShoppingItemEntity): Int = dao.deleteItem(item)
+
+    override fun getAllItems(): Flow<List<ShoppingItemEntity>> = dao.getAllItems()
 }
 
 // ==========================================
@@ -74,6 +77,7 @@ interface TodoRepository {
     suspend fun insertSubtask(taskId: Int, title: String): Long
     suspend fun toggleSubtaskCompleted(subtask: TodoSubtaskEntity): Int
     suspend fun deleteSubtask(subtask: TodoSubtaskEntity): Int
+    fun getAllTasks(): Flow<List<TodoTaskEntity>>
 }
 
 class TodoRepositoryImpl(private val dao: TodoDao) : TodoRepository {
@@ -128,6 +132,8 @@ class TodoRepositoryImpl(private val dao: TodoDao) : TodoRepository {
     }
 
     override suspend fun deleteSubtask(subtask: TodoSubtaskEntity): Int = dao.deleteSubtask(subtask)
+
+    override fun getAllTasks(): Flow<List<TodoTaskEntity>> = dao.getAllTasks()
 }
 
 // ==========================================

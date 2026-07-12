@@ -10,7 +10,7 @@ import kotlinx.coroutines.launch
 data class TodoUiState(
     val lists: List<TodoListEntity> = emptyList(),
     val selectedList: TodoListEntity? = null,
-    val tasks: List<TodoTaskEntity> = emptyList(),
+    val tasksMap: Map<Int, List<TodoTaskEntity>> = emptyMap(),
     val selectedTask: TodoTaskEntity? = null,
     val subtasks: List<TodoSubtaskEntity> = emptyList(),
     val errorMessage: String? = null
@@ -22,6 +22,9 @@ class TodoViewModel(
 
     private val _uiState = MutableStateFlow(TodoUiState())
     val uiState = _uiState.asStateFlow()
+
+    private val _expandedListIds = MutableStateFlow<Set<Int>>(emptySet())
+    val expandedListIds = _expandedListIds.asStateFlow()
 
     private val _selectedListId = MutableStateFlow<Int?>(null)
     private val _selectedTaskId = MutableStateFlow<Int?>(null)
@@ -37,13 +40,23 @@ class TodoViewModel(
             }
             .launchIn(viewModelScope)
 
-        // Fetch tasks reactively when selected list changes
+        // Reactively fetch tasks for all lists
         @OptIn(ExperimentalCoroutinesApi::class)
-        _selectedListId
-            .filterNotNull()
-            .flatMapLatest { listId -> repository.getTasksForList(listId) }
-            .onEach { tasks ->
-                _uiState.update { it.copy(tasks = tasks) }
+        repository.getAllLists()
+            .flatMapLatest { lists ->
+                if (lists.isEmpty()) {
+                    flowOf(emptyMap())
+                } else {
+                    val flows = lists.map { list ->
+                        repository.getTasksForList(list.id).map { list.id to it }
+                    }
+                    combine(flows) { pairs ->
+                        pairs.toMap()
+                    }
+                }
+            }
+            .onEach { tasksMap ->
+                _uiState.update { it.copy(tasksMap = tasksMap) }
             }
             .launchIn(viewModelScope)
 
@@ -87,13 +100,12 @@ class TodoViewModel(
             if (_selectedListId.value == list.id) {
                 _selectedListId.value = null
                 _selectedTaskId.value = null
-                _uiState.update { it.copy(selectedList = null, tasks = emptyList(), selectedTask = null, subtasks = emptyList()) }
+                _uiState.update { it.copy(selectedList = null, selectedTask = null, subtasks = emptyList()) }
             }
         }
     }
 
-    fun addTask(title: String, description: String, priority: String, dueDate: Long?) {
-        val listId = _selectedListId.value ?: return
+    fun addTask(listId: Int, title: String, description: String, priority: String, dueDate: Long?) {
         viewModelScope.launch {
             try {
                 repository.insertTask(listId, title, description, priority, dueDate)
@@ -107,7 +119,6 @@ class TodoViewModel(
     fun toggleTask(task: TodoTaskEntity) {
         viewModelScope.launch {
             repository.toggleTaskCompleted(task)
-            // If the task we completed is currently selected, refresh its details state
             if (_uiState.value.selectedTask?.id == task.id) {
                 _uiState.update { it.copy(selectedTask = task.copy(isCompleted = !task.isCompleted)) }
             }
@@ -145,6 +156,14 @@ class TodoViewModel(
         viewModelScope.launch {
             repository.deleteSubtask(subtask)
         }
+    }
+
+    fun toggleListExpanded(listId: Int) {
+        _expandedListIds.update { if (it.contains(listId)) it - listId else it + listId }
+    }
+
+    fun expandList(listId: Int) {
+        _expandedListIds.update { it + listId }
     }
 
     fun clearError() {

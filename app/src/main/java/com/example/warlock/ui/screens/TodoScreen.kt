@@ -1,26 +1,25 @@
 package com.example.warlock.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.CompositionLocalProvider
 import com.example.warlock.theme.BubbleHeader
 import com.example.warlock.theme.GlassCard
 import com.example.warlock.theme.WarlockBackground
@@ -48,6 +47,9 @@ fun TodoScreen(
     var newTaskDaysOffset by remember { mutableStateOf("0") } // Days offset for due date
 
     var newSubtaskTitle by remember { mutableStateOf("") }
+
+    val expandedListIds by viewModel.expandedListIds.collectAsState()
+    var activeListIdForAdding by remember { mutableStateOf<Int?>(null) }
 
     WarlockBackground {
         Column(
@@ -153,7 +155,7 @@ fun TodoScreen(
                 }
 
             } else {
-                // NORMAL LIST VIEW
+                // NORMAL LIST OF LISTS VIEW
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -163,51 +165,6 @@ fun TodoScreen(
                     IconButton(onClick = { showAddListDialog = true }) {
                         Icon(Icons.Default.Add, contentDescription = "Add List", tint = MaterialTheme.colorScheme.primary)
                     }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // List Dropdown
-                if (state.lists.isNotEmpty()) {
-                    var expanded by remember { mutableStateOf(false) }
-                    ExposedDropdownMenuBox(
-                        expanded = expanded,
-                        onExpandedChange = { expanded = !expanded }
-                    ) {
-                        TextField(
-                            value = state.selectedList?.name ?: "Select a list",
-                            onValueChange = {},
-                            readOnly = true,
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                            modifier = Modifier
-                                .menuAnchor()
-                                .fillMaxWidth(),
-                            colors = ExposedDropdownMenuDefaults.textFieldColors(
-                                focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.3f),
-                            )
-                        )
-                        ExposedDropdownMenu(
-                            expanded = expanded,
-                            onDismissRequest = { expanded = false }
-                        ) {
-                            state.lists.forEach { list ->
-                                DropdownMenuItem(
-                                    text = { Text(list.name) },
-                                    onClick = {
-                                        viewModel.selectList(list)
-                                        expanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    Text(
-                        text = "No to-do lists created. Tap '+' above to get started.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
-                    )
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -234,72 +191,32 @@ fun TodoScreen(
                     }
                 }
 
-                // Tasks list
-                state.selectedList?.let { selected ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Tasks in ${selected.name}",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Row {
-                            IconButton(onClick = { showAddTaskDialog = true }) {
-                                Icon(Icons.Default.Add, contentDescription = "Add Task", tint = MaterialTheme.colorScheme.secondary)
-                            }
-                            IconButton(onClick = { viewModel.deleteList(selected) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete List", tint = MaterialTheme.colorScheme.tertiary)
-                            }
-                        }
-                    }
-
+                if (state.lists.isEmpty()) {
+                    Text(
+                        text = "No to-do lists created. Tap '+' above to get started.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                    )
+                } else {
                     LazyColumn(
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(vertical = 8.dp)
                     ) {
-                        items(state.tasks) { task ->
-                            val priorityColor = when (task.priority) {
-                                "HIGH" -> Color(0xFFF44336)
-                                "MEDIUM" -> Color(0xFFFFEB3B)
-                                else -> Color(0xFF4CAF50)
-                            }
+                        state.lists.forEach { list ->
+                            val isExpanded = expandedListIds.contains(list.id)
 
-                            val isCompleted = task.isCompleted
-                            val scale = if (isCompleted) 0.97f else 1.0f
-                            val borderAlpha = if (isCompleted) 0.02f else 0.08f
-                            val cardBgColor = if (isCompleted) {
-                                MaterialTheme.colorScheme.surface.copy(alpha = 0.25f)
-                            } else {
-                                MaterialTheme.colorScheme.surface.copy(alpha = 0.75f)
-                            }
-                            val contentAlpha = if (isCompleted) 0.45f else 1.0f
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp)
-                                    .scale(scale)
-                                    .clip(RoundedCornerShape(24.dp))
-                                    .background(cardBgColor)
-                                    .border(
-                                        width = 1.dp,
-                                        brush = Brush.linearGradient(
-                                            colors = listOf(
-                                                Color.White.copy(alpha = borderAlpha),
-                                                Color.White.copy(alpha = borderAlpha * 0.5f)
-                                            )
-                                        ),
-                                        shape = RoundedCornerShape(24.dp)
-                                    )
-                                    .clickable { viewModel.selectTask(task) }
-                                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                            ) {
-                                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha)) {
+                            item(key = "list_${list.id}") {
+                                GlassCard(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp)
+                                        .clickable { viewModel.toggleListExpanded(list.id) },
+                                    cornerRadius = 16.dp
+                                ) {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 6.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -307,41 +224,162 @@ fun TodoScreen(
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier.weight(1f)
                                         ) {
-                                            Checkbox(
-                                                checked = task.isCompleted,
-                                                onCheckedChange = { viewModel.toggleTask(task) }
-                                            )
-                                            Column(modifier = Modifier.padding(start = 8.dp)) {
-                                                Text(
-                                                    text = task.title,
-                                                    style = MaterialTheme.typography.bodyLarge,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = LocalContentColor.current
-                                                )
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Surface(
-                                                        color = priorityColor.copy(alpha = contentAlpha),
-                                                        modifier = Modifier
-                                                            .size(8.dp)
-                                                            .clip(RoundedCornerShape(4.dp))
-                                                    ) {}
-                                                    Spacer(modifier = Modifier.width(4.dp))
-                                                    Text(
-                                                        text = "Priority: ${task.priority}",
-                                                        style = MaterialTheme.typography.bodyMedium,
-                                                        color = LocalContentColor.current.copy(alpha = 0.6f)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        IconButton(onClick = { viewModel.deleteTask(task) }) {
                                             Icon(
-                                                Icons.Default.Delete,
-                                                contentDescription = "Delete Task",
-                                                tint = MaterialTheme.colorScheme.tertiary.copy(alpha = if (isCompleted) 0.3f else 0.7f)
+                                                imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                                contentDescription = if (isExpanded) "Collapse" else "Expand",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier
+                                                    .size(20.dp)
+                                                    .padding(end = 4.dp)
+                                            )
+                                            val tasksCount = (state.tasksMap[list.id] ?: emptyList()).count { !it.isCompleted }
+                                            Text(
+                                                text = "${list.name} ($tasksCount)",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Add,
+                                                contentDescription = "Add Task",
+                                                tint = MaterialTheme.colorScheme.secondary,
+                                                modifier = Modifier
+                                                    .size(20.dp)
+                                                    .clickable {
+                                                        activeListIdForAdding = list.id
+                                                        showAddTaskDialog = true
+                                                    }
+                                            )
+                                            Icon(
+                                                imageVector = Icons.Default.Delete,
+                                                contentDescription = "Delete List",
+                                                tint = MaterialTheme.colorScheme.tertiary,
+                                                modifier = Modifier
+                                                    .size(20.dp)
+                                                    .clickable { viewModel.deleteList(list) }
                                             )
                                         }
                                     }
+                                }
+                            }
+
+                            if (isExpanded) {
+                                 val tasksList = (state.tasksMap[list.id] ?: emptyList())
+                                     .sortedWith(compareBy({ it.isCompleted }, { it.id }))
+
+                                item(key = "list_header_${list.id}") {
+                                    Text(
+                                        text = "Tasks in ${list.name}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
+                                    )
+                                }
+
+                                if (tasksList.isEmpty()) {
+                                    item(key = "list_empty_${list.id}") {
+                                        Text(
+                                            text = "No tasks in this list. Tap '+' to add tasks.",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                                            modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp)
+                                        )
+                                    }
+                                } else {
+                                    items(tasksList, key = { "task_${it.id}" }) { task ->
+                                        val priorityColor = when (task.priority) {
+                                            "HIGH" -> Color(0xFFF44336)
+                                            "MEDIUM" -> Color(0xFFFFEB3B)
+                                            else -> Color(0xFF4CAF50)
+                                        }
+
+                                        val isCompleted = task.isCompleted
+                                        val scale = if (isCompleted) 0.97f else 1.0f
+                                        val borderAlpha = if (isCompleted) 0.02f else 0.08f
+                                        val cardBgColor = if (isCompleted) {
+                                            MaterialTheme.colorScheme.surface.copy(alpha = 0.25f)
+                                        } else {
+                                            MaterialTheme.colorScheme.surface.copy(alpha = 0.75f)
+                                        }
+                                        val contentAlpha = if (isCompleted) 0.45f else 1.0f
+
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 20.dp, vertical = 4.dp)
+                                                .scale(scale)
+                                                .clip(RoundedCornerShape(24.dp))
+                                                .background(cardBgColor)
+                                                .border(
+                                                    width = 1.dp,
+                                                    brush = Brush.linearGradient(
+                                                        colors = listOf(
+                                                            Color.White.copy(alpha = borderAlpha),
+                                                            Color.White.copy(alpha = borderAlpha * 0.5f)
+                                                        )
+                                                    ),
+                                                    shape = RoundedCornerShape(24.dp)
+                                                )
+                                                .clickable { viewModel.selectTask(task) }
+                                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                                        ) {
+                                            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha)) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        modifier = Modifier.weight(1f)
+                                                    ) {
+                                                        Checkbox(
+                                                            checked = task.isCompleted,
+                                                            onCheckedChange = { viewModel.toggleTask(task) }
+                                                        )
+                                                        Column(modifier = Modifier.padding(start = 8.dp)) {
+                                                            Text(
+                                                                text = task.title,
+                                                                style = MaterialTheme.typography.bodyLarge,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                color = LocalContentColor.current
+                                                            )
+                                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                                Surface(
+                                                                    color = priorityColor.copy(alpha = contentAlpha),
+                                                                    modifier = Modifier
+                                                                        .size(8.dp)
+                                                                        .clip(RoundedCornerShape(4.dp))
+                                                                ) {}
+                                                                Spacer(modifier = Modifier.width(4.dp))
+                                                                Text(
+                                                                    text = "Priority: ${task.priority}",
+                                                                    style = MaterialTheme.typography.bodyMedium,
+                                                                    color = LocalContentColor.current.copy(alpha = 0.6f)
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                    IconButton(onClick = { viewModel.deleteTask(task) }) {
+                                                        Icon(
+                                                            Icons.Default.Delete,
+                                                            contentDescription = "Delete Task",
+                                                            tint = MaterialTheme.colorScheme.tertiary.copy(alpha = if (isCompleted) 0.3f else 0.7f)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                item(key = "list_divider_${list.id}") {
+                                    Spacer(modifier = Modifier.height(8.dp))
                                 }
                             }
                         }
@@ -363,7 +401,7 @@ fun TodoScreen(
                 TextField(
                     value = newListName,
                     onValueChange = { newListName = it },
-                    placeholder = { Text("e.g. Work, Shopping List, House Tasks") }
+                    placeholder = { Text("e.g. Work, Personal, House Chores") }
                 )
             },
             confirmButton = {
@@ -425,13 +463,14 @@ fun TodoScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        if (newTaskTitle.isNotBlank()) {
+                        if (newTaskTitle.isNotBlank() && activeListIdForAdding != null) {
                             val offsetDays = newTaskDaysOffset.toLongOrNull() ?: 0L
                             val dueTime = if (offsetDays >= 0) {
                                 System.currentTimeMillis() + (offsetDays * 86400000)
                             } else null
 
                             viewModel.addTask(
+                                activeListIdForAdding!!,
                                 newTaskTitle,
                                 newTaskDesc,
                                 newTaskPriority,

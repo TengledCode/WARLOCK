@@ -217,6 +217,9 @@ interface ShoppingDao {
 
     @Delete
     suspend fun deleteItem(item: ShoppingItemEntity): Int
+
+    @Query("SELECT * FROM shopping_items")
+    fun getAllItems(): Flow<List<ShoppingItemEntity>>
 }
 
 @Dao
@@ -241,6 +244,9 @@ interface TodoDao {
 
     @Delete
     suspend fun deleteTask(task: TodoTaskEntity): Int
+
+    @Query("SELECT * FROM todo_tasks")
+    fun getAllTasks(): Flow<List<TodoTaskEntity>>
 
     @Query("SELECT * FROM todo_subtasks WHERE taskId = :taskId")
     fun getSubtasksForTask(taskId: Int): Flow<List<TodoSubtaskEntity>>

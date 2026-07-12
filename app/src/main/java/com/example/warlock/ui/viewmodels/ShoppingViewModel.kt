@@ -9,8 +9,7 @@ import kotlinx.coroutines.launch
 
 data class ShoppingUiState(
     val lists: List<ShoppingListEntity> = emptyList(),
-    val selectedList: ShoppingListEntity? = null,
-    val items: List<ShoppingItemEntity> = emptyList(),
+    val itemsMap: Map<Int, List<ShoppingItemEntity>> = emptyMap(),
     val errorMessage: String? = null
 )
 
@@ -21,42 +20,43 @@ class ShoppingViewModel(
     private val _uiState = MutableStateFlow(ShoppingUiState())
     val uiState = _uiState.asStateFlow()
 
-    private val _selectedListId = MutableStateFlow<Int?>(null)
+    private val _expandedListIds = MutableStateFlow<Set<Int>>(emptySet())
+    val expandedListIds = _expandedListIds.asStateFlow()
 
     init {
-        // Collect shopping lists
+        // Collect shopping lists reactively
         repository.getAllLists()
             .onEach { lists ->
                 _uiState.update { it.copy(lists = lists) }
-                // Set default selected list if none selected
-                if (_selectedListId.value == null && lists.isNotEmpty()) {
-                    selectList(lists[0])
+            }
+            .launchIn(viewModelScope)
+
+        // Reactively fetch items for all lists
+        @OptIn(ExperimentalCoroutinesApi::class)
+        repository.getAllLists()
+            .flatMapLatest { lists ->
+                if (lists.isEmpty()) {
+                    flowOf(emptyMap())
+                } else {
+                    val flows = lists.map { list ->
+                        repository.getItemsForList(list.id).map { list.id to it }
+                    }
+                    combine(flows) { pairs ->
+                        pairs.toMap()
+                    }
                 }
             }
-            .launchIn(viewModelScope)
-
-        // Reactively fetch items when selectedListId changes
-        @OptIn(ExperimentalCoroutinesApi::class)
-        _selectedListId
-            .filterNotNull()
-            .flatMapLatest { listId -> repository.getItemsForList(listId) }
-            .onEach { items ->
-                _uiState.update { it.copy(items = items) }
+            .onEach { itemsMap ->
+                _uiState.update { it.copy(itemsMap = itemsMap) }
             }
             .launchIn(viewModelScope)
-    }
-
-    fun selectList(list: ShoppingListEntity) {
-        _selectedListId.value = list.id
-        _uiState.update { it.copy(selectedList = list, errorMessage = null) }
     }
 
     fun addList(name: String) {
         viewModelScope.launch {
             try {
-                val newId = repository.insertList(name)
-                val newList = ShoppingListEntity(id = newId.toInt(), name = name.trim())
-                selectList(newList)
+                repository.insertList(name)
+                _uiState.update { it.copy(errorMessage = null) }
             } catch (e: Exception) {
                 _uiState.update { it.copy(errorMessage = e.message) }
             }
@@ -66,15 +66,10 @@ class ShoppingViewModel(
     fun deleteList(list: ShoppingListEntity) {
         viewModelScope.launch {
             repository.deleteList(list)
-            if (_selectedListId.value == list.id) {
-                _selectedListId.value = null
-                _uiState.update { it.copy(selectedList = null, items = emptyList()) }
-            }
         }
     }
 
-    fun addItem(name: String, quantity: Double, unit: String, estimatedPrice: Double, category: String) {
-        val listId = _selectedListId.value ?: return
+    fun addItem(listId: Int, name: String, quantity: Double, unit: String, estimatedPrice: Double, category: String) {
         viewModelScope.launch {
             try {
                 repository.insertItem(listId, name, quantity, unit, estimatedPrice, category)
@@ -95,6 +90,14 @@ class ShoppingViewModel(
         viewModelScope.launch {
             repository.deleteItem(item)
         }
+    }
+
+    fun toggleListExpanded(listId: Int) {
+        _expandedListIds.update { if (it.contains(listId)) it - listId else it + listId }
+    }
+
+    fun expandList(listId: Int) {
+        _expandedListIds.update { it + listId }
     }
 
     fun clearError() {

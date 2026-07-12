@@ -19,8 +19,10 @@ data class DashboardUiState(
     val steps: Int = 0,
     val waterMl: Double = 0.0,
     val weightKg: Double = 0.0,
-    val incompleteTasksCount: Int = 0,
-    val shoppingItemsCount: Int = 0,
+    val todoLists: List<TodoListEntity> = emptyList(),
+    val shoppingLists: List<ShoppingListEntity> = emptyList(),
+    val todoTaskCounts: Map<Int, Int> = emptyMap(),
+    val shoppingItemCounts: Map<Int, Int> = emptyMap(),
     val totalIncomeMonth: Double = 0.0,
     val totalExpenseMonth: Double = 0.0,
     val monthlyBudgetLimit: Double = 0.0,
@@ -51,14 +53,25 @@ class DashboardViewModel(
         val todoListsFlow = todoRepo.getAllLists()
         val transactionsFlow = financeRepo.getAllTransactions()
         val budgetsFlow = financeRepo.getBudgetsForMonth(currentMonthYear)
-
+        val shoppingItemsFlow = shoppingRepo.getAllItems()
+        val todoTasksFlow = todoRepo.getAllTasks()
+ 
         combine(
             dailyMetricFlow,
             shoppingListsFlow,
             todoListsFlow,
             transactionsFlow,
-            budgetsFlow
-        ) { metric, shopLists, todoLists, transactions, budgets ->
+            budgetsFlow,
+            shoppingItemsFlow,
+            todoTasksFlow
+        ) { args ->
+            val metric = args[0] as FitnessDailyMetricEntity?
+            val shopLists = args[1] as List<ShoppingListEntity>
+            val todoLists = args[2] as List<TodoListEntity>
+            val transactions = args[3] as List<FinanceTransactionEntity>
+            val budgets = args[4] as List<FinanceBudgetEntity>
+            val shopItems = args[5] as List<ShoppingItemEntity>
+            val todoTasks = args[6] as List<TodoTaskEntity>
             
             val cal = Calendar.getInstance()
             val currentMonth = cal.get(Calendar.MONTH)
@@ -93,13 +106,22 @@ class DashboardViewModel(
                 )
             }
 
+            val todoTaskCounts = todoLists.associate { list ->
+                list.id to todoTasks.count { it.listId == list.id && !it.isCompleted }
+            }
+            val shopItemCounts = shopLists.associate { list ->
+                list.id to shopItems.count { it.listId == list.id && !it.isCompleted }
+            }
+
             DashboardUiState(
                 dateString = today,
                 steps = metric?.steps ?: 0,
                 waterMl = metric?.waterMl ?: 0.0,
                 weightKg = metric?.weightKg ?: 0.0,
-                incompleteTasksCount = todoLists.size,
-                shoppingItemsCount = shopLists.size,
+                todoLists = todoLists,
+                shoppingLists = shopLists,
+                todoTaskCounts = todoTaskCounts,
+                shoppingItemCounts = shopItemCounts,
                 totalIncomeMonth = monthIncome,
                 totalExpenseMonth = monthExpense,
                 monthlyBudgetLimit = totalBudgetLimit,

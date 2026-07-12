@@ -73,19 +73,20 @@ class ViewModelsTest {
         val state = viewModel.uiState.value
         assertEquals(1, state.lists.size)
         assertEquals("Grocery List", state.lists[0].name)
-        assertNotNull(state.selectedList)
-        assertEquals("Grocery List", state.selectedList!!.name)
+        val listId = state.lists[0].id
 
         // Add items
-        viewModel.addItem("Milk", 2.0, "cartons", 3.50, "Dairy")
+        viewModel.addItem(listId, "Milk", 2.0, "cartons", 3.50, "Dairy")
         testDispatcher.scheduler.advanceUntilIdle()
-        assertEquals(1, viewModel.uiState.value.items.size)
-        assertEquals("Milk", viewModel.uiState.value.items[0].name)
+        val itemsList = viewModel.uiState.value.itemsMap[listId] ?: emptyList()
+        assertEquals(1, itemsList.size)
+        assertEquals("Milk", itemsList[0].name)
 
         // Toggle item
-        viewModel.toggleItem(viewModel.uiState.value.items[0])
+        viewModel.toggleItem(itemsList[0])
         testDispatcher.scheduler.advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.items[0].isCompleted)
+        val updatedItemsList = viewModel.uiState.value.itemsMap[listId] ?: emptyList()
+        assertTrue(updatedItemsList[0].isCompleted)
     }
 
     // ==========================================
@@ -98,16 +99,20 @@ class ViewModelsTest {
         // Add list
         viewModel.addList("Personal Tasks")
         testDispatcher.scheduler.advanceUntilIdle()
-        assertEquals("Personal Tasks", viewModel.uiState.value.selectedList?.name)
+        val state = viewModel.uiState.value
+        assertEquals(1, state.lists.size)
+        assertEquals("Personal Tasks", state.lists[0].name)
+        val listId = state.lists[0].id
 
         // Add task
-        viewModel.addTask("Buy birthday gift", "Get something nice", "HIGH", null)
+        viewModel.addTask(listId, "Buy birthday gift", "Get something nice", "HIGH", null)
         testDispatcher.scheduler.advanceUntilIdle()
-        assertEquals(1, viewModel.uiState.value.tasks.size)
-        assertEquals("Buy birthday gift", viewModel.uiState.value.tasks[0].title)
+        val tasksList = viewModel.uiState.value.tasksMap[listId] ?: emptyList()
+        assertEquals(1, tasksList.size)
+        assertEquals("Buy birthday gift", tasksList[0].title)
 
         // Add subtask
-        val task = viewModel.uiState.value.tasks[0]
+        val task = tasksList[0]
         viewModel.selectTask(task)
         viewModel.addSubtask("Visit store")
         testDispatcher.scheduler.advanceUntilIdle()
@@ -192,6 +197,9 @@ class ViewModelsTest {
         financeRepo.insertTransaction(100.0, "EXPENSE", "Entertain", "Movies", System.currentTimeMillis())
         financeRepo.insertBudget("Entertain", 200.0, currentMonthYear)
 
+        shoppingRepo.insertList("Grocery List")
+        todoRepo.insertList("Personal Tasks")
+
         val viewModel = DashboardViewModel(shoppingRepo, todoRepo, financeRepo, fitnessRepo)
         testDispatcher.scheduler.advanceUntilIdle()
 
@@ -200,5 +208,9 @@ class ViewModelsTest {
         assertEquals(1500.0, state.waterMl, 0.0)
         assertEquals(100.0, state.totalExpenseMonth, 0.0)
         assertEquals(200.0, state.monthlyBudgetLimit, 0.0)
+        assertEquals(1, state.shoppingLists.size)
+        assertEquals("Grocery List", state.shoppingLists[0].name)
+        assertEquals(1, state.todoLists.size)
+        assertEquals("Personal Tasks", state.todoLists[0].name)
     }
 }
