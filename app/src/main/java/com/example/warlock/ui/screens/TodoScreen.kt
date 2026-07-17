@@ -1,6 +1,12 @@
 package com.example.warlock.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.launch
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -19,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.CompositionLocalProvider
 import com.example.warlock.theme.BubbleHeader
 import com.example.warlock.theme.GlassCard
@@ -51,6 +58,24 @@ fun TodoScreen(
     val expandedListIds by viewModel.expandedListIds.collectAsState()
     var activeListIdForAdding by remember { mutableStateOf<Int?>(null) }
 
+    val fadeAlpha = remember(state.selectedTask) { Animatable(0f) }
+    val scaleVal = remember(state.selectedTask) { Animatable(0.97f) }
+
+    LaunchedEffect(state.selectedTask) {
+        launch {
+            fadeAlpha.animateTo(1f, animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing))
+        }
+        launch {
+            scaleVal.animateTo(1f, animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing))
+        }
+    }
+
+    if (state.selectedTask != null) {
+        BackHandler {
+            viewModel.selectTask(null)
+        }
+    }
+
     WarlockBackground {
         Column(
             modifier = modifier
@@ -63,7 +88,16 @@ fun TodoScreen(
             // If a task is selected, show its subtask view (Drilldown)
             if (state.selectedTask != null) {
                 val task = state.selectedTask!!
-                Row(
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = fadeAlpha.value
+                            scaleX = scaleVal.value
+                            scaleY = scaleVal.value
+                        }
+                ) {
+                    Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -153,8 +187,17 @@ fun TodoScreen(
                         Spacer(modifier = Modifier.height(100.dp))
                     }
                 }
-
-            } else {
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = fadeAlpha.value
+                        scaleX = scaleVal.value
+                        scaleY = scaleVal.value
+                    }
+            ) {
                 // NORMAL LIST OF LISTS VIEW
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -229,13 +272,13 @@ fun TodoScreen(
                                                 contentDescription = if (isExpanded) "Collapse" else "Expand",
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier
-                                                    .size(20.dp)
+                                                    .size(24.dp)
                                                     .padding(end = 4.dp)
                                             )
                                             val tasksCount = (state.tasksMap[list.id] ?: emptyList()).count { !it.isCompleted }
                                             Text(
                                                 text = "${list.name} ($tasksCount)",
-                                                style = MaterialTheme.typography.titleMedium,
+                                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.onSurface
                                             )
@@ -249,7 +292,7 @@ fun TodoScreen(
                                                 contentDescription = "Add Task",
                                                 tint = MaterialTheme.colorScheme.secondary,
                                                 modifier = Modifier
-                                                    .size(20.dp)
+                                                    .size(24.dp)
                                                     .clickable {
                                                         activeListIdForAdding = list.id
                                                         showAddTaskDialog = true
@@ -260,7 +303,7 @@ fun TodoScreen(
                                                 contentDescription = "Delete List",
                                                 tint = MaterialTheme.colorScheme.tertiary,
                                                 modifier = Modifier
-                                                    .size(20.dp)
+                                                    .size(24.dp)
                                                     .clickable { viewModel.deleteList(list) }
                                             )
                                         }
@@ -357,12 +400,15 @@ fun TodoScreen(
                                                                         .size(8.dp)
                                                                         .clip(RoundedCornerShape(4.dp))
                                                                 ) {}
-                                                                Spacer(modifier = Modifier.width(4.dp))
-                                                                Text(
-                                                                    text = "Priority: ${task.priority}",
-                                                                    style = MaterialTheme.typography.bodyMedium,
-                                                                    color = LocalContentColor.current.copy(alpha = 0.6f)
-                                                                )
+                                                                task.dueDate?.let { due ->
+                                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                                    val dateStr = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()).format(Date(due))
+                                                                    Text(
+                                                                        text = "Due: $dateStr",
+                                                                        style = MaterialTheme.typography.bodyMedium,
+                                                                        color = LocalContentColor.current.copy(alpha = 0.6f)
+                                                                    )
+                                                                }
                                                             }
                                                         }
                                                     }
@@ -391,6 +437,7 @@ fun TodoScreen(
             }
         }
     }
+}
 
     // Add List Dialog
     if (showAddListDialog) {

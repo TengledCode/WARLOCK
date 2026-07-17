@@ -22,9 +22,19 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import kotlin.math.roundToInt
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.OutlinedTextField
 import androidx.navigation3.runtime.NavKey
 import com.example.warlock.*
 import com.example.warlock.theme.BubbleHeader
@@ -32,7 +42,12 @@ import com.example.warlock.theme.FitnessQuickAddButton
 import com.example.warlock.theme.GlassCard
 import com.example.warlock.theme.WarlockBackground
 import com.example.warlock.ui.viewmodels.ShoppingViewModel
+import com.example.warlock.data.ShoppingItemEntity
 import java.util.Random
+
+private fun formatDouble(value: Double): String {
+    return if (value % 1.0 == 0.0) value.toInt().toString() else value.toString()
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,13 +63,36 @@ fun ShoppingScreen(
     var newListName by remember { mutableStateOf("") }
     
     var newItemName by remember { mutableStateOf("") }
-    var newItemQty by remember { mutableStateOf("1.0") }
+    var newItemQty by remember { mutableStateOf("1") }
     var newItemUnit by remember { mutableStateOf("pcs") }
-    var newItemPrice by remember { mutableStateOf("0.0") }
-    var newItemCategory by remember { mutableStateOf("Groceries") }
+    var newItemPrice by remember { mutableStateOf("$0.00") }
 
     val expandedListIds by viewModel.expandedListIds.collectAsState()
     var activeListIdForAdding by remember { mutableStateOf<Int?>(null) }
+
+    var itemToEdit by remember { mutableStateOf<ShoppingItemEntity?>(null) }
+    var editName by remember { mutableStateOf("") }
+    var editQty by remember { mutableStateOf("") }
+    var editUnit by remember { mutableStateOf("") }
+    var editPrice by remember { mutableStateOf("") }
+
+    LaunchedEffect(itemToEdit) {
+        itemToEdit?.let {
+            editName = it.name
+            editQty = formatDouble(it.quantity)
+            editUnit = it.unit
+            editPrice = "$${String.format("%.2f", it.estimatedPrice)}"
+        }
+    }
+
+    LaunchedEffect(showAddItemDialog) {
+        if (!showAddItemDialog) {
+            newItemName = ""
+            newItemQty = "1"
+            newItemUnit = "pcs"
+            newItemPrice = "$0.00"
+        }
+    }
 
     WarlockBackground {
         Column(
@@ -140,13 +178,13 @@ fun ShoppingScreen(
                                             contentDescription = if (isExpanded) "Collapse" else "Expand",
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier
-                                                .size(20.dp)
+                                                .size(24.dp)
                                                 .padding(end = 4.dp)
                                         )
                                         val itemsCount = (state.itemsMap[list.id] ?: emptyList()).count { !it.isCompleted }
                                         Text(
                                             text = "${list.name} ($itemsCount)",
-                                            style = MaterialTheme.typography.titleMedium,
+                                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
@@ -160,7 +198,7 @@ fun ShoppingScreen(
                                             contentDescription = "Add Item",
                                             tint = MaterialTheme.colorScheme.secondary,
                                             modifier = Modifier
-                                                .size(20.dp)
+                                                .size(24.dp)
                                                 .clickable {
                                                     activeListIdForAdding = list.id
                                                     showAddItemDialog = true
@@ -171,7 +209,7 @@ fun ShoppingScreen(
                                             contentDescription = "Delete List",
                                             tint = MaterialTheme.colorScheme.tertiary,
                                             modifier = Modifier
-                                                .size(20.dp)
+                                                .size(24.dp)
                                                 .clickable { viewModel.deleteList(list) }
                                         )
                                     }
@@ -229,59 +267,118 @@ fun ShoppingScreen(
                                     }
                                     val contentAlpha = if (isCompleted) 0.45f else 1.0f
 
+                                    var isSwipedLeft by remember(item.id) { mutableStateOf(false) }
+                                    val swipeOffset by animateFloatAsState(
+                                        targetValue = if (isSwipedLeft) -80f else 0f,
+                                        animationSpec = spring(stiffness = Spring.StiffnessMedium)
+                                    )
+
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 20.dp, vertical = 4.dp)
-                                            .scale(scale)
-                                            .clip(RoundedCornerShape(24.dp))
-                                            .background(cardBgColor)
-                                            .border(
-                                                width = 1.dp,
-                                                brush = Brush.linearGradient(
-                                                    colors = listOf(
-                                                        Color.White.copy(alpha = borderAlpha),
-                                                        Color.White.copy(alpha = borderAlpha * 0.5f)
-                                                    )
-                                                ),
-                                                shape = RoundedCornerShape(24.dp)
-                                            )
-                                            .padding(horizontal = 16.dp, vertical = 6.dp)
+                                            .padding(horizontal = 20.dp, vertical = 4.dp),
+                                        contentAlignment = Alignment.CenterEnd
                                     ) {
-                                        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha)) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    modifier = Modifier.weight(1f)
-                                                ) {
-                                                    Checkbox(
-                                                        checked = item.isCompleted,
-                                                        onCheckedChange = { viewModel.toggleItem(item) }
-                                                    )
-                                                    Column(modifier = Modifier.padding(start = 8.dp)) {
-                                                        Text(
-                                                            text = item.name,
-                                                            style = MaterialTheme.typography.bodyLarge,
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            color = LocalContentColor.current
+                                        // Swipe actions container (underneath)
+                                        Row(
+                                            modifier = Modifier
+                                                .padding(end = 16.dp)
+                                                .graphicsLayer {
+                                                    alpha = if (swipeOffset <= -75f) 1f else 0f
+                                                },
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Edit,
+                                                contentDescription = "Edit Item",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier
+                                                    .size(24.dp)
+                                                    .clickable {
+                                                        itemToEdit = item
+                                                        isSwipedLeft = false
+                                                    }
+                                            )
+                                            Icon(
+                                                imageVector = Icons.Default.Delete,
+                                                contentDescription = "Delete Item",
+                                                tint = MaterialTheme.colorScheme.tertiary,
+                                                modifier = Modifier
+                                                    .size(24.dp)
+                                                    .clickable {
+                                                        viewModel.deleteItem(item)
+                                                        isSwipedLeft = false
+                                                    }
+                                            )
+                                        }
+
+                                        // Item card (foreground)
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .offset(x = swipeOffset.dp)
+                                                .scale(scale)
+                                                .clip(RoundedCornerShape(24.dp))
+                                                .background(cardBgColor)
+                                                .border(
+                                                    width = 1.dp,
+                                                    brush = Brush.linearGradient(
+                                                        colors = listOf(
+                                                            Color.White.copy(alpha = borderAlpha),
+                                                            Color.White.copy(alpha = borderAlpha * 0.5f)
                                                         )
-                                                        Text(
-                                                            text = "Qty: ${item.quantity} ${item.unit} | $${String.format("%.2f", item.estimatedPrice)}",
-                                                            style = MaterialTheme.typography.bodyMedium,
-                                                            color = LocalContentColor.current.copy(alpha = 0.6f)
-                                                        )
+                                                    ),
+                                                    shape = RoundedCornerShape(24.dp)
+                                                )
+                                                .pointerInput(Unit) {
+                                                    detectHorizontalDragGestures { change, dragAmount ->
+                                                        change.consume()
+                                                        if (dragAmount < -15f) {
+                                                            isSwipedLeft = true
+                                                        } else if (dragAmount > 15f) {
+                                                            isSwipedLeft = false
+                                                        }
                                                     }
                                                 }
-                                                IconButton(onClick = { viewModel.deleteItem(item) }) {
-                                                    Icon(
-                                                        Icons.Default.Delete,
-                                                        contentDescription = "Delete Item",
-                                                        tint = MaterialTheme.colorScheme.tertiary.copy(alpha = if (isCompleted) 0.3f else 0.7f)
-                                                    )
+                                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                                        ) {
+                                            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha)) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        modifier = Modifier.weight(1f)
+                                                    ) {
+                                                        Checkbox(
+                                                            checked = item.isCompleted,
+                                                            onCheckedChange = { viewModel.toggleItem(item) }
+                                                        )
+                                                        Column(modifier = Modifier.padding(start = 8.dp)) {
+                                                            Text(
+                                                                text = item.name,
+                                                                style = MaterialTheme.typography.bodyLarge,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                color = LocalContentColor.current
+                                                            )
+                                                            
+                                                            val totalPrice = item.quantity * item.estimatedPrice
+                                                            val displayDesc = if (item.quantity == 1.0 && (item.unit.trim().lowercase() == "pcs" || item.unit.isBlank())) {
+                                                                "$${String.format("%.2f", totalPrice)}"
+                                                            } else {
+                                                                "Qty: ${formatDouble(item.quantity)} ${item.unit} | $${String.format("%.2f", totalPrice)}"
+                                                            }
+                                                            
+                                                            Text(
+                                                                text = displayDesc,
+                                                                style = MaterialTheme.typography.bodyMedium,
+                                                                color = LocalContentColor.current.copy(alpha = 0.6f)
+                                                            )
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
@@ -336,6 +433,7 @@ fun ShoppingScreen(
 
     // Add Item Dialog
     if (showAddItemDialog) {
+        var validationError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showAddItemDialog = false },
             title = { Text("Add Item") },
@@ -346,13 +444,45 @@ fun ShoppingScreen(
                         onValueChange = { newItemName = it },
                         label = { Text("Item Name") }
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextField(
-                            value = newItemQty,
-                            onValueChange = { newItemQty = it },
-                            label = { Text("Qty") },
-                            modifier = Modifier.weight(1f)
-                        )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.weight(1.2f)
+                        ) {
+                            TextButton(
+                                onClick = {
+                                    val current = newItemQty.toDoubleOrNull() ?: 1.0
+                                    if (current > 1.0) {
+                                        newItemQty = formatDouble(current - 1.0)
+                                    }
+                                },
+                                modifier = Modifier.size(36.dp),
+                                contentPadding = PaddingValues(0.dp)
+                            ) {
+                                Text("-", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedTextField(
+                                value = newItemQty,
+                                onValueChange = { newItemQty = it },
+                                modifier = Modifier.width(60.dp),
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center),
+                                singleLine = true
+                            )
+                            TextButton(
+                                onClick = {
+                                    val current = newItemQty.toDoubleOrNull() ?: 1.0
+                                    newItemQty = formatDouble(current + 1.0)
+                                },
+                                modifier = Modifier.size(36.dp),
+                                contentPadding = PaddingValues(0.dp)
+                            ) {
+                                Text("+", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
                         TextField(
                             value = newItemUnit,
                             onValueChange = { newItemUnit = it },
@@ -365,32 +495,42 @@ fun ShoppingScreen(
                         onValueChange = { newItemPrice = it },
                         label = { Text("Est. Price") }
                     )
-                    TextField(
-                        value = newItemCategory,
-                        onValueChange = { newItemCategory = it },
-                        label = { Text("Category") }
-                    )
+                    if (validationError != null) {
+                        Text(
+                            text = validationError!!,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        if (newItemName.isNotBlank() && activeListIdForAdding != null) {
-                            val qtyVal = newItemQty.toDoubleOrNull() ?: 1.0
-                            val priceVal = newItemPrice.toDoubleOrNull() ?: 0.0
-                            viewModel.addItem(
-                                activeListIdForAdding!!,
-                                newItemName,
-                                qtyVal,
-                                newItemUnit,
-                                priceVal,
-                                newItemCategory
-                            )
-                            // Reset
-                            newItemName = ""
-                            newItemQty = "1.0"
-                            newItemPrice = "0.0"
-                            showAddItemDialog = false
+                        if (newItemName.isBlank()) {
+                            validationError = "Item name cannot be blank"
+                        } else {
+                            val qtyInt = newItemQty.toIntOrNull()
+                            if (qtyInt == null || qtyInt <= 0) {
+                                validationError = "Quantity must be a positive integer"
+                            } else if (activeListIdForAdding != null) {
+                                val priceVal = newItemPrice.replace("$", "").toDoubleOrNull() ?: 0.0
+                                viewModel.addItem(
+                                    activeListIdForAdding!!,
+                                    newItemName,
+                                    qtyInt.toDouble(),
+                                    newItemUnit,
+                                    priceVal
+                                )
+                                // Reset
+                                newItemName = ""
+                                newItemQty = "1"
+                                newItemUnit = "pcs"
+                                newItemPrice = "$0.00"
+                                validationError = null
+                                showAddItemDialog = false
+                            }
                         }
                     }
                 ) {
@@ -399,6 +539,119 @@ fun ShoppingScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showAddItemDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (itemToEdit != null) {
+        var validationError by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { itemToEdit = null },
+            title = { Text("Edit Item") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextField(
+                        value = editName,
+                        onValueChange = { editName = it },
+                        label = { Text("Item Name") }
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.weight(1.2f)
+                        ) {
+                            TextButton(
+                                onClick = {
+                                    val current = editQty.toDoubleOrNull() ?: 1.0
+                                    if (current > 1.0) {
+                                        editQty = formatDouble(current - 1.0)
+                                    }
+                                },
+                                modifier = Modifier.size(36.dp),
+                                contentPadding = PaddingValues(0.dp)
+                            ) {
+                                Text("-", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedTextField(
+                                value = editQty,
+                                onValueChange = { editQty = it },
+                                modifier = Modifier.width(60.dp),
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center),
+                                singleLine = true
+                            )
+                            TextButton(
+                                onClick = {
+                                    val current = editQty.toDoubleOrNull() ?: 1.0
+                                    editQty = formatDouble(current + 1.0)
+                                },
+                                modifier = Modifier.size(36.dp),
+                                contentPadding = PaddingValues(0.dp)
+                            ) {
+                                Text("+", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        TextField(
+                            value = editUnit,
+                            onValueChange = { editUnit = it },
+                            label = { Text("Unit") },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    TextField(
+                        value = editPrice,
+                        onValueChange = { editPrice = it },
+                        label = { Text("Est. Price") }
+                    )
+                    if (validationError != null) {
+                        Text(
+                            text = validationError!!,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val original = itemToEdit
+                        if (original != null) {
+                            if (editName.isBlank()) {
+                                validationError = "Item name cannot be blank"
+                            } else {
+                                val qtyInt = editQty.toIntOrNull()
+                                if (qtyInt == null || qtyInt <= 0) {
+                                    validationError = "Quantity must be a positive integer"
+                                } else {
+                                    val priceVal = editPrice.replace("$", "").toDoubleOrNull() ?: 0.0
+                                    viewModel.updateItem(
+                                        original.copy(
+                                            name = editName,
+                                            quantity = qtyInt.toDouble(),
+                                            unit = editUnit,
+                                            estimatedPrice = priceVal
+                                        )
+                                    )
+                                    validationError = null
+                                    itemToEdit = null
+                                }
+                            }
+                        }
+                    }
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { itemToEdit = null }) {
                     Text("Cancel")
                 }
             }

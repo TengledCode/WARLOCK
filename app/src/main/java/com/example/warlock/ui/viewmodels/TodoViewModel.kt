@@ -166,6 +166,11 @@ class TodoViewModel(
         _expandedListIds.update { it + listId }
     }
 
+    fun collapseAll() {
+        _expandedListIds.update { emptySet() }
+        selectTask(null)
+    }
+
     fun clearError() {
         _uiState.update { it.copy(errorMessage = null) }
     }

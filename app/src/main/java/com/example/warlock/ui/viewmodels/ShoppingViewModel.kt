@@ -69,10 +69,10 @@ class ShoppingViewModel(
         }
     }
 
-    fun addItem(listId: Int, name: String, quantity: Double, unit: String, estimatedPrice: Double, category: String) {
+    fun addItem(listId: Int, name: String, quantity: Double, unit: String, estimatedPrice: Double) {
         viewModelScope.launch {
             try {
-                repository.insertItem(listId, name, quantity, unit, estimatedPrice, category)
+                repository.insertItem(listId, name, quantity, unit, estimatedPrice)
                 _uiState.update { it.copy(errorMessage = null) }
             } catch (e: Exception) {
                 _uiState.update { it.copy(errorMessage = e.message) }
@@ -98,6 +98,21 @@ class ShoppingViewModel(
 
     fun expandList(listId: Int) {
         _expandedListIds.update { it + listId }
+    }
+
+    fun collapseAll() {
+        _expandedListIds.update { emptySet() }
+    }
+
+    fun updateItem(item: ShoppingItemEntity) {
+        viewModelScope.launch {
+            try {
+                repository.updateItem(item)
+                _uiState.update { it.copy(errorMessage = null) }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorMessage = e.message) }
+            }
+        }
     }
 
     fun clearError() {

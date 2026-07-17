@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import com.example.warlock.ui.viewmodels.DashboardViewModel
 import com.example.warlock.ui.viewmodels.ShoppingViewModel
 import com.example.warlock.ui.viewmodels.TodoViewModel
@@ -623,6 +624,20 @@ fun DashboardScreen(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
+                                                val priority = state.todoListPriorities[list.id]
+                                                if (priority != null) {
+                                                    val markerColor = when (priority) {
+                                                        "HIGH" -> Color(0xFFF44336)
+                                                        "MEDIUM" -> Color(0xFFFFEB3B)
+                                                        else -> Color(0xFF4CAF50)
+                                                    }
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(8.dp)
+                                                            .clip(CircleShape)
+                                                            .background(markerColor)
+                                                    )
+                                                }
                                                 Icon(
                                                     imageVector = Icons.Default.TaskAlt,
                                                     contentDescription = null,

@@ -76,7 +76,7 @@ class ViewModelsTest {
         val listId = state.lists[0].id
 
         // Add items
-        viewModel.addItem(listId, "Milk", 2.0, "cartons", 3.50, "Dairy")
+        viewModel.addItem(listId, "Milk", 2.0, "cartons", 3.50)
         testDispatcher.scheduler.advanceUntilIdle()
         val itemsList = viewModel.uiState.value.itemsMap[listId] ?: emptyList()
         assertEquals(1, itemsList.size)

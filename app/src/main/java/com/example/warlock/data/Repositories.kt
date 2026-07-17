@@ -11,10 +11,11 @@ interface ShoppingRepository {
     suspend fun insertList(name: String): Long
     suspend fun deleteList(list: ShoppingListEntity): Int
     fun getItemsForList(listId: Int): Flow<List<ShoppingItemEntity>>
-    suspend fun insertItem(listId: Int, name: String, quantity: Double, unit: String, estimatedPrice: Double, category: String): Long
+    suspend fun insertItem(listId: Int, name: String, quantity: Double, unit: String, estimatedPrice: Double): Long
     suspend fun toggleItemCompleted(item: ShoppingItemEntity): Int
     suspend fun deleteItem(item: ShoppingItemEntity): Int
     fun getAllItems(): Flow<List<ShoppingItemEntity>>
+    suspend fun updateItem(item: ShoppingItemEntity): Int
 }
 
 class ShoppingRepositoryImpl(private val dao: ShoppingDao) : ShoppingRepository {
@@ -34,11 +35,11 @@ class ShoppingRepositoryImpl(private val dao: ShoppingDao) : ShoppingRepository 
         name: String,
         quantity: Double,
         unit: String,
-        estimatedPrice: Double,
-        category: String
+        estimatedPrice: Double
     ): Long {
         if (name.isBlank()) throw IllegalArgumentException("Item name cannot be blank")
-        if (quantity <= 0.0) throw IllegalArgumentException("Quantity must be greater than zero")
+        val qtyInt = quantity.toInt()
+        if (qtyInt.toDouble() != quantity || qtyInt <= 0) throw IllegalArgumentException("Quantity must be a positive integer")
         if (estimatedPrice < 0.0) throw IllegalArgumentException("Price cannot be negative")
         
         return dao.insertItem(
@@ -47,8 +48,7 @@ class ShoppingRepositoryImpl(private val dao: ShoppingDao) : ShoppingRepository 
                 name = name.trim(),
                 quantity = quantity,
                 unit = unit.trim(),
-                estimatedPrice = estimatedPrice,
-                category = category.trim()
+                estimatedPrice = estimatedPrice
             )
         )
     }
@@ -60,6 +60,14 @@ class ShoppingRepositoryImpl(private val dao: ShoppingDao) : ShoppingRepository 
     override suspend fun deleteItem(item: ShoppingItemEntity): Int = dao.deleteItem(item)
 
     override fun getAllItems(): Flow<List<ShoppingItemEntity>> = dao.getAllItems()
+
+    override suspend fun updateItem(item: ShoppingItemEntity): Int {
+        if (item.name.isBlank()) throw IllegalArgumentException("Item name cannot be blank")
+        val qtyInt = item.quantity.toInt()
+        if (qtyInt.toDouble() != item.quantity || qtyInt <= 0) throw IllegalArgumentException("Quantity must be a positive integer")
+        if (item.estimatedPrice < 0.0) throw IllegalArgumentException("Price cannot be negative")
+        return dao.updateItem(item)
+    }
 }
 
 // ==========================================

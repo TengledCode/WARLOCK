@@ -46,7 +46,7 @@ class RepositoriesTest {
     @Test
     fun shoppingRepository_validInputs_insertSuccess() = runTest {
         val listId = shoppingRepo.insertList("Weekly Food").toInt()
-        val itemId = shoppingRepo.insertItem(listId, "Eggs", 12.0, "pcs", 3.99, "Dairy").toInt()
+        val itemId = shoppingRepo.insertItem(listId, "Eggs", 12.0, "pcs", 3.99).toInt()
 
         assertTrue(listId > 0)
         assertTrue(itemId > 0)
@@ -71,7 +71,7 @@ class RepositoriesTest {
 
         // Blank item name
         try {
-            shoppingRepo.insertItem(listId, "", 1.0, "pcs", 1.0, "Uncategorized")
+            shoppingRepo.insertItem(listId, "", 1.0, "pcs", 1.0)
             fail("Expected IllegalArgumentException")
         } catch (e: IllegalArgumentException) {
             // Success
@@ -79,13 +79,13 @@ class RepositoriesTest {
 
         // Zero or negative quantity
         try {
-            shoppingRepo.insertItem(listId, "Bread", 0.0, "pcs", 1.0, "Bread")
+            shoppingRepo.insertItem(listId, "Bread", 0.0, "pcs", 1.0)
             fail("Expected IllegalArgumentException")
         } catch (e: IllegalArgumentException) {
             // Success
         }
         try {
-            shoppingRepo.insertItem(listId, "Bread", -5.0, "pcs", 1.0, "Bread")
+            shoppingRepo.insertItem(listId, "Bread", -5.0, "pcs", 1.0)
             fail("Expected IllegalArgumentException")
         } catch (e: IllegalArgumentException) {
             // Success
@@ -93,7 +93,7 @@ class RepositoriesTest {
 
         // Negative price
         try {
-            shoppingRepo.insertItem(listId, "Bread", 1.0, "pcs", -2.50, "Bread")
+            shoppingRepo.insertItem(listId, "Bread", 1.0, "pcs", -2.50)
             fail("Expected IllegalArgumentException")
         } catch (e: IllegalArgumentException) {
             // Success

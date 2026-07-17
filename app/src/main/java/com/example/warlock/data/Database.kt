@@ -33,8 +33,7 @@ data class ShoppingItemEntity(
     val quantity: Double = 1.0,
     val unit: String = "pcs",
     val estimatedPrice: Double = 0.0,
-    val isCompleted: Boolean = false,
-    val category: String = "Uncategorized"
+    val isCompleted: Boolean = false
 )
 
 // ==========================================
@@ -340,7 +339,7 @@ interface FitnessDao {
         FitnessWorkoutLogEntity::class, FitnessDailyMetricEntity::class,
         FitnessGpsPointEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class WarlockDatabase : RoomDatabase() {

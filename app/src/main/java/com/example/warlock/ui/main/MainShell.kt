@@ -115,6 +115,19 @@ fun MainShell(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            var previousPage by remember { mutableStateOf(pagerState.currentPage) }
+            LaunchedEffect(pagerState.currentPage) {
+                val pageLeft = previousPage
+                previousPage = pagerState.currentPage
+                if (pageLeft != pagerState.currentPage && pageLeft in tabs.indices) {
+                    when (tabs[pageLeft]) {
+                        Shopping -> shoppingViewModel.collapseAll()
+                        Todo -> todoViewModel.collapseAll()
+                        else -> {}
+                    }
+                }
+            }
+
             val flingBehavior = PagerDefaults.flingBehavior(
                 state = pagerState,
                 snapPositionalThreshold = 0.25f,

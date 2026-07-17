@@ -51,10 +51,10 @@ class DatabaseTest {
 
         // Insert items
         val itemId1 = shoppingDao.insertItem(
-            ShoppingItemEntity(listId = listId, name = "Apples", quantity = 6.0, estimatedPrice = 2.99, category = "Fruits")
+            ShoppingItemEntity(listId = listId, name = "Apples", quantity = 6.0, estimatedPrice = 2.99)
         ).toInt()
         val itemId2 = shoppingDao.insertItem(
-            ShoppingItemEntity(listId = listId, name = "Milk", quantity = 1.0, estimatedPrice = 3.49, category = "Dairy")
+            ShoppingItemEntity(listId = listId, name = "Milk", quantity = 1.0, estimatedPrice = 3.49)
         ).toInt()
 
         // Fetch items and check details
@@ -62,7 +62,6 @@ class DatabaseTest {
         assertEquals(2, items.size)
         assertEquals("Apples", items.first { it.id == itemId1 }.name)
         assertEquals(6.0, items.first { it.id == itemId1 }.quantity, 0.0)
-        assertEquals("Dairy", items.first { it.id == itemId2 }.category)
 
         // Update an item to completed
         val milkItem = items.first { it.id == itemId2 }

@@ -23,7 +23,7 @@ class WarlockApplication : Application() {
             applicationContext,
             WarlockDatabase::class.java,
             "warlock-database"
-        ).build()
+        ).fallbackToDestructiveMigration().build()
 
         shoppingRepository = ShoppingRepositoryImpl(database.shoppingDao())
         todoRepository = TodoRepositoryImpl(database.todoDao())

@@ -23,6 +23,7 @@ data class DashboardUiState(
     val shoppingLists: List<ShoppingListEntity> = emptyList(),
     val todoTaskCounts: Map<Int, Int> = emptyMap(),
     val shoppingItemCounts: Map<Int, Int> = emptyMap(),
+    val todoListPriorities: Map<Int, String?> = emptyMap(),
     val totalIncomeMonth: Double = 0.0,
     val totalExpenseMonth: Double = 0.0,
     val monthlyBudgetLimit: Double = 0.0,
@@ -112,6 +113,20 @@ class DashboardViewModel(
             val shopItemCounts = shopLists.associate { list ->
                 list.id to shopItems.count { it.listId == list.id && !it.isCompleted }
             }
+            val todoListPriorities = todoLists.associate { list ->
+                val listTasks = todoTasks.filter { it.listId == list.id }
+                val activeTasks = listTasks.filter { !it.isCompleted }
+                val priority = if (listTasks.isEmpty()) {
+                    null
+                } else if (activeTasks.isNotEmpty()) {
+                    if (activeTasks.any { it.priority == "HIGH" }) "HIGH"
+                    else if (activeTasks.any { it.priority == "MEDIUM" }) "MEDIUM"
+                    else "LOW"
+                } else {
+                    null
+                }
+                list.id to priority
+            }
 
             DashboardUiState(
                 dateString = today,
@@ -122,6 +137,7 @@ class DashboardViewModel(
                 shoppingLists = shopLists,
                 todoTaskCounts = todoTaskCounts,
                 shoppingItemCounts = shopItemCounts,
+                todoListPriorities = todoListPriorities,
                 totalIncomeMonth = monthIncome,
                 totalExpenseMonth = monthExpense,
                 monthlyBudgetLimit = totalBudgetLimit,
