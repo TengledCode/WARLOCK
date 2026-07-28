@@ -1,3 +1,4 @@
+// WARLOCK Room Database Schema and Entities
 package com.example.warlock.data
 
 import androidx.room.*
