@@ -1,3 +1,4 @@
+// WARLOCK - Personal Productivity App
 package com.example.warlock
 
 import android.app.Application
